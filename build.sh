@@ -13,23 +13,38 @@
 
 set -e
 
-ml PrgEnv-nvhpc cuda/12.3
+# Choices are 'openmpi' or 'cray_mpich'
+MPI_TYPE=openmpi
+if [ $MPI_TYPE == 'openmpi' ]; then
+    ml openmpi/4.1.6-nvhpc
+    export MPI_HOME=$OPENMPI_ROOT_DIR
+    echo "Building with $MPI_TYPE"
+elif [ $MPI_TYPE == 'cray_mpich' ]; then
+    ml PrgEnv-nvhpc
+    export MPI_HOME=$CRAY_MPICH_DIR
+    echo "Building with Cray MPICH"
+else
+    echo "Exiting job. MPI_TYPE must be set to one of 'openmpi' or 'cray_mpich'."
+    exit 1
+fi
+ml cuda/12.4
 
 export INSTALL_DIR=${INSTALL_DIR:-`pwd`/install}
 export PLUGIN_DIR=$INSTALL_DIR/plugin
 export NCCL_HOME=$INSTALL_DIR
 export LIBFABRIC_HOME=/opt/cray/libfabric/1.15.2.0
 export GDRCOPY_HOME=/usr
-export MPI_HOME=$CRAY_MPICH_DIR
 
 # Kestrel uses H100s. Therefore, we need to target the compute_90/sm_90 NVCC_GENCODE
 export MPICH_GPU_SUPPORT_ENABLED=0
 export NVCC_GENCODE="-gencode=arch=compute_90,code=sm_90"
 
 export N=$SLURM_NTASKS
-export MPICC=CC
-export CC=gcc #cc
-export CXX=g++ #CC
+
+
+export MPICC=$(which nvc)
+export CC=/usr/bin/gcc #cc
+export CXX=/usr/bin/g++ #CC
 
 echo ========== BUILDING NCCL ==========
 if [ ! -e nccl ]; then
@@ -58,15 +73,11 @@ echo ========== BUILDING NCCL TESTS ==========
 if [ ! -e nccl-tests ]; then
     git clone https://github.com/NVIDIA/nccl-tests.git
     cd nccl-tests
-    make -j $N MPI=1 CC=cc CXX=CC
+    make -j $N MPI=1 #CC=cc CXX=CC
     cd ..
 else
     echo Skipping ... nccl-tests directory already exists
 fi
-
-echo ========== PREPARING DEPENDENCIES FOR SHIFTER TESTING ==========
-mkdir -p ${PLUGIN_DIR}/deps/lib
-cp -P $(cat dependencies.txt) ${PLUGIN_DIR}/deps/lib/
 
 echo
 echo ========== DONE ==========
