@@ -14,7 +14,7 @@
 set -e
 
 # Choices are 'openmpi' or 'cray_mpich'
-MPI_TYPE=openmpi
+MPI_TYPE=cray_mpich
 if [ $MPI_TYPE == 'openmpi' ]; then
     ml openmpi/4.1.6-nvhpc
     export MPI_HOME=$OPENMPI_ROOT_DIR
